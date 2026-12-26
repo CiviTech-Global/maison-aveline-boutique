@@ -1,0 +1,30 @@
+{
+  "name": "@noire/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@hono/node-server": "^2.2.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.6",
+    "nodemailer": "^11.3.0",
+    "pg": "^8.23.1",
+    "stripe": "^23.4.0",
+    "zod": "^4.6.7",
+    "@noire/shared": "*"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "start": "node src/server.ts",
+    "make-admin": "node src/make-admin.ts",
+    "db:generate": "drizzle-kit generate",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  }
+}

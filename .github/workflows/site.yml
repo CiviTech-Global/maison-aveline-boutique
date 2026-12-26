@@ -1,0 +1,84 @@
+name: Test and publish
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "site-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: API tests again, on real Postgres
+        run: npx vitest run --root apps/api
+        env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/postgres" }
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { project: [full, full-phone, pages, quality] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:e2e
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: "report-${{ matrix.project }}", path: playwright-report }
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the full shop
+        run: |
+          printf 'POSTGRES_PASSWORD=ci\nPAY_ON_DELIVERY=true\n' > .env
+          docker compose up --build --detach --wait --wait-timeout 180
+          curl --fail --silent http://localhost:8787/api/config
+          curl --fail --silent --output /dev/null http://localhost:8787/shop/monolith-bag/
+      - if: failure()
+        run: docker compose logs
+
+  # Runs only after everything above has passed, so a broken commit leaves the live site as it was.
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [checks, browser, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:pages
+        # Set the repository variable API_URL once the API is hosted, and this copy becomes a full shop.
+        env: { API_URL: "${{ vars.API_URL }}" }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: apps/web/dist-pages }
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - name: Check the live site
+        run: |
+          for path in "" shop/monolith-bag/ women/ collections/red-room/ designers/ 3d/monolith-bag.glb media/walk/w095.webp; do
+            curl --fail --silent --show-error --retry 8 --retry-delay 5 --retry-all-errors --output /dev/null "${{ steps.deploy.outputs.page_url }}$path"
+          done

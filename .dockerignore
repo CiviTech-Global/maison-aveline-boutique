@@ -1,0 +1,13 @@
+**/node_modules
+**/.next
+**/dist-*
+**/out
+.git
+.env*
+.data
+legacy
+e2e
+studio/*
+!studio/package.json
+test-results
+playwright-report

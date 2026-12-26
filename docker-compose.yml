@@ -1,0 +1,24 @@
+# The full shop with a real database:  cp .env.example .env  then  docker compose up --build
+services:
+  db:
+    image: postgres:18-alpine
+    environment: { POSTGRES_DB: noire, POSTGRES_USER: noire, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}" }
+    volumes: [db:/var/lib/postgresql]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U noire"], interval: 5s, timeout: 3s, retries: 12 }
+  shop:
+    build: { context: ., args: { SITE_URL: "${SITE_URL:-http://localhost:8787}" } }
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["8787:8787"]
+    environment:
+      DATABASE_URL: postgres://noire:${POSTGRES_PASSWORD}@db:5432/noire
+      SITE_URL: ${SITE_URL:-http://localhost:8787}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      PAY_ON_DELIVERY: ${PAY_ON_DELIVERY:-false}
+      SEED_STOCK: ${SEED_STOCK:-0}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-NOIRÉ <no-reply@localhost>}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+    restart: unless-stopped
+volumes: { db: {} }

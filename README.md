@@ -1,72 +1,74 @@
-# Maison Aveline — Boutique One-Page Template
+# NOIRÉ
 
-A responsive, dependency-free boutique website built with plain HTML, CSS and JavaScript. All photography, fonts and icons are local, so the site works on GitHub Pages without a build step or third-party asset requests.
+An online shop for avant-garde and streetwear: 68 pieces by four in-house studios, a rendered walk through the shop's own name, drops with opening times, side-by-side comparison, pieces you can turn in 3D and, once the API is hosted, checkout, accounts and returns.
 
-## Preview locally
+Live site: <https://civitech-global.github.io/maison-aveline-boutique/>
 
-Open `index.html` directly, or serve the folder for the most consistent browser behavior:
+The live site is a **browse-only copy**. GitHub Pages can only serve files, so it has no checkout, accounts, messages or stock levels, and it says so. The same code runs as a full shop when the API is hosted (see [Going live](#going-live)).
+
+## Run it
+
+You need Node 22.18 or newer.
 
 ```sh
-python3 -m http.server 8000
+npm install
+npm run dev                                   # storefront only, http://localhost:3000
 ```
 
-Then visit `http://localhost:8000`.
+The full shop, with a database built in:
 
-## Deploy to GitHub Pages
-
-1. Create a GitHub repository.
-2. Upload **the contents of this folder** to the repository root, including `.nojekyll`.
-3. In GitHub, open **Settings → Pages**.
-4. Under **Build and deployment**, choose **Deploy from a branch**.
-5. Select `main` and `/(root)`, then save.
-
-Your site will be available at the GitHub Pages URL shown in that settings panel. No GitHub Actions workflow or package installation is required.
-
-## Included sections and features
-
-- Full-screen editorial hero with scroll-driven treatment
-- Brand philosophy and curated product collection
-- Working category filters and product quick-view dialogs
-- Size selection and a shopping bag saved in this browser’s local storage
-- Email-based reservation handoff; no simulated payment or checkout
-- Horizontal lookbook with accessible previous/next controls
-- Brand story, material standards, services and testimonials
-- Journal articles with readable in-page dialogs
-- Boutique address, opening hours and contact links
-- Appointment and newsletter forms with native validation and email handoff
-- FAQ, newsletter, full footer and mobile navigation
-- Keyboard-accessible native dialogs, visible focus states and reduced-motion support
-
-## Customize
-
-- **Brand and page copy:** edit `index.html`.
-- **Colors, spacing and layout:** edit the tokens and rules in `styles.css`.
-- **Products:** edit the `products` object in `script.js` and the matching product cards in `index.html`.
-- **Boutique email:** replace `hello@maisonaveline.example` in `index.html` and update `boutiqueEmail` near the top of `script.js`.
-- **Address, phone and social links:** replace the illustrative values in `index.html`.
-- **Images:** replace files in `assets/images/`, keeping the same file names or updating their references. Add appropriate credits in `CREDITS.md`.
-
-### Forms and shopping bag
-
-This is a static template. Appointment requests, reservations and newsletter requests open the visitor’s email application with a prepared message; the website does not transmit or store form submissions. The shopping bag is stored only in the current browser and is not synchronized between devices. Connect your preferred backend or form service before using these features in production. Replace the illustrative contact details before launch.
-
-## File structure
-
-```text
-index.html
-styles.css
-script.js
-.nojekyll
-README.md
-CREDITS.md
-assets/
-  favicon.svg
-  fonts/
-  images/
+```sh
+npm run build:full
+WEB_DIR=apps/web/dist-full SEED_STOCK=10 PAY_ON_DELIVERY=true node apps/api/src/server.ts     # http://localhost:8787
 ```
 
-## Browser support
+Data is kept in `.data`. With Docker and real Postgres:
 
-Designed for current versions of Chrome, Edge, Firefox and Safari. It uses native `<dialog>`, CSS Grid, custom properties and `prefers-reduced-motion`. No framework, package manager, API key or build tool is needed.
+```sh
+cp .env.example .env                          # then set POSTGRES_PASSWORD
+docker compose up --build
+```
 
-See `CREDITS.md` for photography and font sources.
+To open the admin pages at `/admin`, register on the site, then give that account access. Without Docker, stop the server first, because the built-in database allows one program at a time:
+
+```sh
+node apps/api/src/make-admin.ts you@example.com                              # built-in database
+docker compose exec shop node apps/api/src/make-admin.ts you@example.com     # Docker
+```
+
+## Check it
+
+| Command | What it does |
+| --- | --- |
+| `npm run typecheck` | Types in all three packages |
+| `npm test` | Prices, API, search and filters. The API tests use a real Postgres engine |
+| `npm run build:e2e && npm run e2e` | Real browser: buying, drops, comparison, accounts, returns, 3D, the Pages copy, accessibility, layout and speed |
+
+To use an installed Chrome, set `PW_CHANNEL=chrome`. Otherwise run `npx playwright install chromium` first.
+
+## Going live
+
+Every push to `main` runs all the tests, publishes the browse-only copy to GitHub Pages, then checks the live address. If a test fails, the live site stays as it was.
+
+To sell, the API needs a host that runs Docker or Node, and a Postgres database.
+
+1. Go through [docs/before-selling.md](docs/before-selling.md). Prices, materials and terms are drafts.
+2. Set the variables in [.env.example](.env.example) on the host. Never commit them.
+3. Deploy the `Dockerfile`. It serves the shop and the API from one address, which is the simplest setup.
+4. In Stripe, add a webhook to `<SITE_URL>/api/webhooks/stripe` for the `checkout.session.*` events.
+5. Give yourself admin access, enter real stock, and place a test order.
+
+To keep the storefront on GitHub Pages instead, set the repository variable `API_URL` to the API's address and add the Pages origin to `WEB_ORIGINS`. Both must sit under the same parent domain, or browsers will not send the sign-in cookie.
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `packages/shared` | Catalogue, prices, shop terms and validation, used by both the site and the API |
+| `apps/web` | The storefront (Next.js, exported as static files) |
+| `apps/api` | Orders, returns, payment, stock, drops, accounts, messages and admin (Hono and Postgres) |
+| `studio` | Blender scripts for the building, the walk and the five modelled pieces, plus the crop and grade of every photograph |
+| `e2e` | Browser tests |
+| `legacy` | The original Maison Aveline page, kept unchanged for reference |
+
+More detail: [architecture](docs/architecture.md), [design](docs/design.md), [what to confirm before selling](docs/before-selling.md).
