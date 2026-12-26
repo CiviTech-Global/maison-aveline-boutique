@@ -32,7 +32,7 @@ for (const [w, h] of [[390, 844], [768, 1024], [1024, 768], [1280, 720], [1440, 
     await page.setViewportSize({ width: w, height: h }); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
     const words = (await page.locator('.act.first .tagline').boundingBox())!, link = (await page.locator('.act.first .btn').boundingBox())!, bar = (await page.locator('header.bar').boundingBox())!;
     expect(words.x).toBeGreaterThanOrEqual(0); expect(words.x + words.width).toBeLessThanOrEqual(w); expect(words.y).toBeGreaterThan(bar.y + bar.height); expect(link.y).toBeGreaterThanOrEqual(words.y + words.height); expect(link.y + link.height).toBeLessThanOrEqual(h);
-    expect(await page.locator('.flight img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+    expect(await page.locator('.flight .cover img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   });
 }
 test('people who ask for less motion get none', async ({ page }) => {
