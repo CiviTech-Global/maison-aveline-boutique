@@ -39,6 +39,16 @@ test('people who ask for less motion get none', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
   const faint = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main h2, main p, main .card')].filter((e) => Number(getComputedStyle(e).opacity) < 1).length); expect(faint).toBe(0);
 });
+// On a slow line the scripts arrive long after the first scroll. Nothing may change size when they do.
+for (const path of ['/', '/women/', '/shop/monolith-bag/', '/collections/red-room/']) test(`the page has its full height before any script: ${path}`, async ({ page, browser }) => {
+  const height = (p: typeof page) => p.evaluate(() => Math.round(document.querySelector('main')!.getBoundingClientRect().height));
+  const bare = await (await browser.newContext()).newPage(); await bare.route('**/*.js', () => new Promise(() => {})); await bare.goto(new URL(path, 'http://localhost:4100').href, { waitUntil: 'commit' }); await bare.locator('.foot-site').waitFor({ state: 'attached' }); await bare.evaluate(() => document.fonts.ready); await bare.waitForTimeout(500);
+  await page.goto(path); await page.waitForTimeout(1500); expect(Math.abs(await height(page) - await height(bare))).toBeLessThanOrEqual(path.startsWith('/shop') ? 400 : 2); await bare.close();
+});
+test('the wall of new arrivals is walked past from end to end', async ({ page }) => {
+  await page.goto('/'); const last = page.locator('.hangtrack > li').last(), to = (end: boolean) => page.evaluate((end) => { const e = document.querySelector<HTMLElement>('.hang')!, y = e.getBoundingClientRect().top + scrollY; scrollTo({ top: end ? y + e.offsetHeight - innerHeight : y, behavior: 'instant' }); }, end);
+  await to(false); await page.waitForTimeout(300); expect((await last.boundingBox())!.x).toBeGreaterThan(1280); await to(true); await page.waitForTimeout(300); const b = (await last.boundingBox())!; expect(b.x).toBeGreaterThan(0); expect(b.x + b.width).toBeLessThanOrEqual(1280);
+});
 test('the first view is light and steady', async ({ page }) => {
   const sizes: Record<string, number> = {}; page.on('response', async (r) => { const b = await r.body().catch(() => null); if (b) { const k = r.url().split('?')[0]!.split('.').pop()!; sizes[k] = (sizes[k] ?? 0) + b.length; } });
   await page.addInitScript(() => { const w = window as unknown as { cls: number; lcp: number }; w.cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) w.cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); new PerformanceObserver((l) => { w.lcp = l.getEntries().at(-1)!.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true }); });

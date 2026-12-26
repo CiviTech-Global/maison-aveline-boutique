@@ -34,8 +34,19 @@ for (const [name, file] of Object.entries(EDITORIAL)) { const src = join(CACHE, 
 const renders = existsSync(OUT) ? readdirSync(OUT).filter((f) => f.endsWith('.png') && !f.startsWith('preview-')) : [];
 for (const f of renders) { const wide = /^(scene|house)-/.test(f), name = f.slice(0, -4).replace(/^scene-/, ''), src = join(OUT, f), dir = wide ? 'e' : 'p'; if (stale(src, join(MEDIA, dir, `${name}.jpg`))) jobs.push(save(name, dir, wide ? E : P, wide ? 1200 : 800, async () => sharp(src).toBuffer())); }
 
-// The walk: every frame of both versions, light enough to be fetched while the first one is being looked at.
-for (const [from, to, q] of [['walk', 'w', 74], ['walk-tall', 't', 72]]) { const d = join(OUT, from); if (existsSync(d)) for (const f of readdirSync(d).filter((f) => /^\d+\.png$/.test(f))) { const dst = join(MEDIA, 'walk', `${to}${f.slice(0, -4)}.webp`); if (stale(join(d, f), dst)) jobs.push(() => sharp(join(d, f)).webp({ quality: q, effort: 4 }).toFile(dst)); } }
+// The walk. Each version is one file that streams: a frame count, every frame's size, then the frames, coarse steps first.
+// One file because a frame per request costs a round trip each. "s" is light and comes first, "l" replaces it.
+const thumbs = {};
+const walkOrder = (n) => { const o = []; for (const step of [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += step) if (!o.includes(i)) o.push(i); return [0, n - 1, ...o.filter((i) => i && i !== n - 1)]; };
+for (const [from, to, stills, sizes] of [['walk', 'w', [95], { s: [896, 32], l: [1600, 44] }], ['walk-tall', 't', [63], { s: [450, 32], l: [720, 46] }]]) {
+  const d = join(OUT, from), frame = (i) => join(d, `${String(i).padStart(3, '0')}.png`); if (!existsSync(d)) continue; const count = readdirSync(d).filter((f) => /^\d+\.png$/.test(f)).length;
+  for (const i of stills) { const dst = join(MEDIA, 'walk', `${to}${String(i).padStart(3, '0')}.webp`); if (stale(frame(i), dst)) jobs.push(() => sharp(frame(i)).webp({ quality: 74, effort: 4 }).toFile(dst)); }
+  // Ten frames in one picture, for the walk that the stylesheet does alone, and a thumbnail of the first to inline in the page.
+  const keys = join(MEDIA, 'walk', `${to}-keys.avif`), [kw, kh] = to === 'w' ? [896, 504] : [450, 800];
+  if (stale(frame(count - 1), keys)) jobs.push(async () => { const input = await Promise.all(Array.from({ length: 10 }, async (_, k) => ({ input: await sharp(frame(Math.round(k * (count - 1) / 9))).resize(kw, kh).png().toBuffer(), left: 0, top: k * kh }))); await sharp({ create: { width: kw, height: kh * 10, channels: 3, background: '#000' } }).composite(input).avif({ quality: 40, effort: 6 }).toFile(keys); });
+  jobs.push(async () => { thumbs[to] = `data:image/webp;base64,${(await sharp(frame(0)).resize(to === 'w' ? 48 : 28).webp({ quality: 40 }).toBuffer()).toString('base64')}`; if (Object.keys(thumbs).length === 2) writeFileSync(join(WEB, 'src/lib/thumbs.json'), JSON.stringify({ w: thumbs.w, t: thumbs.t })); });
+  for (const [k, [width, quality]] of Object.entries(sizes)) { const dst = join(MEDIA, 'walk', `${to}-${k}.film`); if (stale(frame(count - 1), dst)) jobs.push(async () => { const parts = []; for (const i of walkOrder(count)) parts.push(await sharp(frame(i)).resize({ width }).avif({ quality, effort: 5 }).toBuffer()); writeFileSync(dst, Buffer.concat([Buffer.from(Uint32Array.from([count, ...parts.map((p) => p.length)]).buffer), ...parts])); }); }
+}
 if (existsSync(join(OUT, 'house-cover.png')) && stale(join(OUT, 'house-cover.png'), join(WEB, 'public/share.jpg'))) jobs.push(() => sharp(join(OUT, 'house-cover.png')).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 84, mozjpeg: true }).toFile(join(WEB, 'public/share.jpg')));
 
 // 3D: weld, quantise and pack
