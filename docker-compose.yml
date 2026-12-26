@@ -13,6 +13,7 @@ services:
       DATABASE_URL: postgres://noire:${POSTGRES_PASSWORD}@db:5432/noire
       SITE_URL: ${SITE_URL:-http://localhost:8787}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
       PAY_ON_DELIVERY: ${PAY_ON_DELIVERY:-false}
       SEED_STOCK: ${SEED_STOCK:-0}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}

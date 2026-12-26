@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { bagButton, expect, fillAddress, test } from './helpers';
 
 test('a guest finds a coat, chooses a size, adds jewellery and orders', async ({ page }) => {
@@ -96,7 +97,15 @@ test('three coats stand side by side', async ({ page }) => {
   await page.reload(); await expect(table.locator('thead th')).toHaveCount(3);
 });
 
+// The browser guesses the line's speed from real traffic, so the tests say what it is.
+const line = (page: Page, effectiveType: string) => page.addInitScript((t) => Object.defineProperty(navigator, 'connection', { value: { effectiveType: t, saveData: false } }), effectiveType);
+test('on a very slow line the walk stays a picture and downloads no film', async ({ page }) => {
+  await line(page, '2g'); let film = 0; page.on('request', (r) => { if (r.url().includes('/media/walk/')) film++; });
+  await page.goto('/'); await page.waitForTimeout(1500); expect(film).toBe(0); await expect(page.getByRole('link', { name: 'Shop new arrivals' })).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>('.flight')!.offsetHeight / innerHeight)).toBeLessThan(1.1);
+});
 test('scrolling walks through the name into the red room', async ({ page }) => {
+  await line(page, '4g');
   await page.goto('/'); const stage = page.locator('.flight .stage'); await expect(stage).toHaveClass(/full/, { timeout: 30_000 });
   const to = (t: number) => page.evaluate((t) => scrollTo({ top: t * (document.querySelector<HTMLElement>('.flight')!.offsetHeight - innerHeight), behavior: 'instant' }), t), look = () => page.locator('.flight canvas').evaluate((c: HTMLCanvasElement) => [...c.getContext('2d')!.getImageData(c.width * .28, c.height * .3, 1, 1).data].slice(0, 3));
   await to(.5); await page.waitForTimeout(900); await expect(page.getByRole('link', { name: 'Shop new arrivals' })).toBeHidden();
