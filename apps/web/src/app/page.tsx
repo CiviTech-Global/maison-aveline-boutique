@@ -7,6 +7,8 @@ import { IndexList, type Entry } from '@/components/index-list';
 import { Pic } from '@/components/product';
 import { Vitrine } from '@/components/vitrine';
 import { Wall } from '@/components/wall';
+import { HEADSTART, UPRIGHT } from '@/lib/film';
+import { asset } from '@/lib/media';
 
 // The width of each line in ems, measured in the display face, so that every line fills the page exactly.
 const SHOUT = [['Wear it', 2.265, 0], ['like an', 2.127, 0], ['alarm', 1.928, 0]] as const;
@@ -19,6 +21,8 @@ const INDEX: Entry[] = [
 export default function Home() {
   const fresh = products.filter(isNew).filter((p) => !p.drop).slice(0, 10), drops = products.filter((p) => p.drop);
   return <>
+    <link rel="preload" as="image" type="image/avif" href={asset('/media/walk/w-keys.avif')} media="(min-aspect-ratio: 9/10) and (prefers-reduced-motion: no-preference)" /><link rel="preload" as="image" type="image/avif" href={asset('/media/walk/t-keys.avif')} media={`${UPRIGHT} and (prefers-reduced-motion: no-preference)`} />
+    <script dangerouslySetInnerHTML={{ __html: HEADSTART }} />
     <Flight />
 
     <section className="crimson shout"><div className="wrap">

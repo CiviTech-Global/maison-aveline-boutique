@@ -40,15 +40,15 @@ The storefront is always a static export. One build setting, `API_URL`, decides 
 
 | Where | How | Why |
 | --- | --- | --- |
-| The walk (`flight.tsx`) | CSS pushes three pictures through the O from the first scroll. 96 path-traced frames (64 upright ones for phones) fade in over them once one in four has arrived | Answers at once on any line, then gains global illumination, motion blur and real depth of field for about 3 MB |
+| The walk (`flight.tsx`) | CSS alone zooms and fades through ten of its frames, sent as one small picture, from the first scroll. 96 path-traced frames (64 upright ones for phones) fade in over them once one in four has arrived. The frames stream in one file, light ones first, sharp ones after | Answers at once on any line, then gains global illumination, motion blur and real depth of field for under 2 MB. One file, because a frame per request cost a round trip each |
 | The vitrine (`vitrine-scene.tsx`) | React Three Fiber, instanced rods moved in the vertex shader, particles, image-based light | Reacts to the pointer; one draw call for all rods |
 | Product 3D (`viewer-scene.ts`) | three.js, the same models as the rendered pictures | Clearcoat, brushed metal and red glass that change with the chosen colour |
 | Campaigns (`campaigns.tsx`) | One WebGL2 quad with a displacement wipe along the accent's angle | A transition CSS can't do |
-| Everything else | CSS scroll timelines, View Transitions, a little GSAP | Off the main thread where possible |
+| Everything else | CSS scroll timelines and View Transitions | Off the main thread, and at work before any script arrives |
 
-There is no post-processing bloom: the glow in the walk is rendered, and a full-screen pass in the live scenes would cost phones more than it shows. Framer Motion was left out because CSS and GSAP already cover its job.
+There is no post-processing bloom: the glow in the walk is rendered, and a full-screen pass in the live scenes would cost phones more than it shows. GSAP and Framer Motion are not used: a script that lays out or moves the page arrives late on a slow line, and the page then jumps. The stylesheet does that work instead, with a few lines of script for browsers without scroll timelines.
 
-**Fallbacks.** Every canvas sits over an ordinary picture and only replaces it when it has drawn something. With reduced motion, the walk is its first frame, the slider cuts, and nothing waits to appear. With data saving on, no film is downloaded and the three pictures do the walk. The browser's guess at the line's speed is ignored, because it is often wrong. Without WebGL, stills stay. 3D code loads only when it comes near the screen, renders only while visible, and lowers its resolution on slow hardware.
+**Fallbacks.** Every canvas sits over an ordinary picture and only replaces it when it has drawn something. With reduced motion, the walk is its first frame, the slider cuts, and nothing waits to appear. With data saving on, no film is downloaded and the ten frames do the walk. The browser's guess at the line's speed is ignored, because it is often wrong. Without WebGL, stills stay. 3D code loads only when it comes near the screen, renders only while visible, and lowers its resolution on slow hardware.
 
 ## Rebuilding the pictures
 

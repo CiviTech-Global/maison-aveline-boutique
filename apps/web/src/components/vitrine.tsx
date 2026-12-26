@@ -19,7 +19,7 @@ const canDraw = () => { try { const c = document.createElement('canvas').getCont
 export function Vitrine() {
   const [at, setAt] = useState(0), [near, setNear] = useState(false), [live, setLive] = useState(false), [failed, setFailed] = useState(false), host = useRef<HTMLDivElement>(null);
   const p = productById(IDS[at]!)!, prices = useStore((s) => s.live), price = priceIn(prices)(`${p.id}.${p.finishes[0]!.id}.${p.options[0]!.id}`) ?? p.options[0]!.price;
-  useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { io.disconnect(); if (canDraw()) setNear(true); else setFailed(true); } }, { rootMargin: '400px' }); io.observe(host.current!); return () => io.disconnect(); }, []);
+  useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { io.disconnect(); if (canDraw()) setNear(true); else setFailed(true); } }, { rootMargin: '250% 0px' }); io.observe(host.current!); return () => io.disconnect(); }, []);
   return (
     <section className="vitrine steel" data-state={failed ? 'failed' : live ? 'live' : 'wait'}>
       <div className={`glass${live && !failed ? ' live' : ''}`} ref={host}><Shot p={p} finish={p.finishes[0]!.id} sizes="70vw" decorative={live} />

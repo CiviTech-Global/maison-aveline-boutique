@@ -101,7 +101,7 @@ const walkTo = async (page: Page, t: number) => { await page.evaluate((t) => scr
 /** The colour on screen, a little left of the middle: grey-black letters outside, crimson wall inside. */
 const wall = async (page: Page) => { const png = (await page.screenshot()).toString('base64'); return page.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = i.width; c.height = i.height; x.drawImage(i, 0, 0); const [r, g, b] = x.getImageData(i.width * .28, i.height * .3, 1, 1).data; return r! > 90 && r! > (g! + b!) * 1.5 ? 'crimson' : 'dark'; }, png); };
 test('scrolling walks through the name into the red room', async ({ page }) => {
-  await page.goto('/'); await expect(page.locator('.flight .stage')).toHaveClass(/on.*full/, { timeout: 30_000 }); expect(await wall(page)).toBe('dark');
+  await page.goto('/'); await expect(page.locator('.flight .stage')).toHaveClass(/(?=.*\bon\b)(?=.*\bfull\b)/, { timeout: 30_000 }); expect(await wall(page)).toBe('dark');
   await walkTo(page, .5); await expect(page.getByRole('link', { name: 'Shop new arrivals' })).toBeHidden();
   await walkTo(page, 1); expect(await wall(page)).toBe('crimson');
   const link = page.getByRole('link', { name: 'See the collection' }).first(); await expect(link).toBeVisible(); await link.click(); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Red Room');
@@ -109,10 +109,10 @@ test('scrolling walks through the name into the red room', async ({ page }) => {
 // The film is an extra. Whoever scrolls before it arrives, or never gets it, must still be walked through the O.
 test('the walk works from the first scroll, without the film and on a line rated 2g', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { effectiveType: '2g', saveData: false } }));
-  await page.route('**/media/walk/*.webp', (r) => (r.request().resourceType() === 'fetch' ? new Promise(() => {}) : r.continue()));
+  await page.route('**/media/walk/*.film', () => new Promise(() => {}));
   await page.goto('/', { waitUntil: 'commit' }); await page.locator('.act.first .btn').waitFor();
-  const size = () => page.locator('.cover').evaluate((e) => e.getBoundingClientRect().width / innerWidth), before = await size();
-  await walkTo(page, .4); expect(await size()).toBeGreaterThan(before * 1.8); await expect(page.locator('.flight .stage')).not.toHaveClass(/on/);
+  const seen = () => page.locator('.key').evaluateAll((all) => all.filter((e) => Number(getComputedStyle(e).opacity) === 1).length);
+  expect(await seen()).toBe(0); await walkTo(page, .5); expect(await seen()).toBe(4); await expect(page.locator('.flight .stage')).not.toHaveClass(/on/);
   await walkTo(page, 1); expect(await wall(page)).toBe('crimson'); await expect(page.getByRole('link', { name: 'See the collection' }).first()).toBeVisible();
 });
 
