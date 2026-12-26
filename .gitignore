@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+dist/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+playwright-report/
+.data/
+studio/out/
+studio/decals/
+*.blend
+*.blend1
+dist-full
+dist-pages
+__pycache__
+apps/web/AGENTS.md
+
+# downloaded photographs; studio/photos.json says where each one comes from
+studio/.cache/
